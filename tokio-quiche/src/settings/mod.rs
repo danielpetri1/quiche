@@ -55,6 +55,8 @@ pub struct ConnectionParams<'a> {
     pub settings: QuicSettings,
     /// Optional TLS credentials to authenticate with.
     pub tls_cert: Option<TlsCertificatePaths<'a>>,
+    /// Override the TLS group for clients without TLS credentials.
+    pub client_tls_group: Option<&'a str>,
     /// Hooks to use for the connection.
     pub hooks: Hooks,
     /// Packet scheduler template. Each connection creates an independent
@@ -78,6 +80,7 @@ impl<'a> ConnectionParams<'a> {
         Self {
             settings,
             tls_cert: Some(tls_cert),
+            client_tls_group: None,
             hooks,
             packet_scheduler,
         }
@@ -93,6 +96,7 @@ impl<'a> ConnectionParams<'a> {
         Self {
             settings,
             tls_cert,
+            client_tls_group: None,
             hooks,
             packet_scheduler,
         }

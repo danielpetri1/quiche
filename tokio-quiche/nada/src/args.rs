@@ -84,6 +84,14 @@ pub struct ClientArgs {
     #[arg(long, default_value_t = false)]
     pub reliable: bool,
 
+    /// Use QUIC DATAGRAM frames even if the proxy advertises capsule support.
+    #[arg(long, conflicts_with = "reliable")]
+    pub force_datagrams: bool,
+
+    /// TLS key exchange group for the connection to the proxy.
+    #[arg(long, value_parser = ["X25519", "X25519MLKEM768"])]
+    pub outer_tls_group: Option<String>,
+
     /// HTTP/3 priority header values for outer tunnel connections (one per
     /// CONNECT-UDP request). Can be specified multiple times.
     #[arg(long = "outer-prio", alias = "op", default_value = "u=3", action = clap::ArgAction::Append)]

@@ -121,7 +121,7 @@ fn make_quiche_config(
             builder,
         )?
     } else {
-        quiche_config_with_tls(params.tls_cert)?
+        quiche_config_with_tls(params.tls_cert, params.client_tls_group)?
     };
 
     let quic_settings = &params.settings;
@@ -174,9 +174,20 @@ fn make_quiche_config(
 }
 
 fn quiche_config_with_tls(
-    tls_cert: Option<TlsCertificatePaths>,
+    tls_cert: Option<TlsCertificatePaths>, client_tls_group: Option<&str>,
 ) -> QuicResult<quiche::Config> {
     let Some(tls) = tls_cert else {
+        if let Some(group) = client_tls_group {
+            use boring::ssl::{SslContextBuilder, SslMethod};
+
+            let mut builder = SslContextBuilder::new(SslMethod::tls())?;
+            builder.set_default_verify_paths()?;
+            builder.set_curves_list(group)?;
+            return Ok(quiche::Config::with_boring_ssl_ctx_builder(
+                quiche::PROTOCOL_VERSION,
+                builder,
+            )?);
+        }
         return Ok(quiche::Config::new(quiche::PROTOCOL_VERSION).unwrap());
     };
 

@@ -10,8 +10,9 @@ use masque::logging;
 use masque::MAX_STREAMS;
 use masque::{MasqueTunnels, Tunnel};
 use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 use tokio::sync::oneshot;
 use tokio::task;
@@ -64,6 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         ClientH3Driver::new(Http3Settings::default());
 
     let mut params = ConnectionParams::default();
+    params.client_tls_group = args.outer_tls_group.as_deref();
     params.settings.enable_dgram = true;
     params.settings.enable_pacing = true;
 
@@ -119,8 +121,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let endpoints = args.endpoint.clone();
     let e2e_cfg = E2eClientConfig::from(&args);
 
+    let connect_started = Instant::now();
     let connection =
         connect_with_config(multi_socket, None, &params, h3_driver).await?;
+    let outer_connect_us = connect_started.elapsed().as_micros();
+    if let Some(group) = &args.outer_tls_group {
+        log::info!("Outer QUIC connection established";
+            "tls_group" => group, "outer_connect_us" => outer_connect_us);
+        if let Some(dir) = &args.common.results_dir {
+            std::fs::write(
+                Path::new(dir).join("outer-connect-us.txt"),
+                format!("{outer_connect_us}\n"),
+            )?;
+        }
+    }
 
     if args.multipath && !extra_local_addrs.is_empty() {
         log::info!(
@@ -205,8 +219,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
                 if let Some(s) = status {
                     if s.value() == b"200" {
-                        let use_capsules = sfv_bool_from_header(capsule_protocol)
-                            == sfv_bool(true).as_bytes();
+                        let use_capsules = !args.force_datagrams
+                            && sfv_bool_from_header(capsule_protocol)
+                                == sfv_bool(true).as_bytes();
                         let flow_id = flow_id_from_stream_id(stream_id);
 
                         // Pick the endpoint for this tunnel (fall back to
